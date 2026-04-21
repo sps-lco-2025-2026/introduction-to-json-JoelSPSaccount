@@ -2,6 +2,11 @@
 using Newtonsoft.Json.Linq;
 using System.Diagnostics;
 using System.Net;
+using OxyPlot;
+using OxyPlot.Series;
+using OxyPlot.Axes;
+using System.Windows.Forms;
+using OxyPlot.WindowsForms;
 
 // JSON BASICS - from a string 
 // A JSON file starts with either
@@ -82,25 +87,74 @@ foreach(dynamic row in l)
 }
 
 PressAKey();
-Console.Write(msg);
+//Link for tesla stock values: 
+//https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=TSLA&apikey=API_KEY
 
-// this next feed though, is not a collection, but a {} so we should use the JObject.Parse method 
-for (int i = 0; i < 10; ++i)
+// Get api key from alpha vantage before running code:
+Console.WriteLine("Enter alpha vantage api key: ");
+string apikey = Console.ReadLine(); 
+
+using(var wc = new WebClient())
 {
-    string nasaDownload;
-    using (var wc = new WebClient())
-    {
-        nasaDownload = wc.DownloadString("http://api.open-notify.org/iss-now.json");
-    }
-    if(i == 0)
-        Console.Write($"\r{"".PadLeft(msg.Length + 1, ' ')}\r");
-
-    dynamic o = JObject.Parse(nasaDownload);
-    // https://stackoverflow.com/questions/249760/how-can-i-convert-a-unix-timestamp-to-datetime-and-vice-versa 
-    DateTime dt = DateTimeOffset.FromUnixTimeSeconds((long)o.timestamp).LocalDateTime;
-    Console.WriteLine($"{dt:T} : ({o.iss_position.latitude}, {o.iss_position.longitude})");
-    Thread.Sleep(2000);
+    jsonDownload = wc.DownloadString($"https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=TSLA&apikey={apikey}");
 }
+Console.Write($"\r{"".PadLeft(msg.Length+1, ' ')}\r");
+dynamic J = JObject.Parse(jsonDownload);
+dynamic Series = J["Time Series (Daily)"];
+Console.WriteLine($"{Series.Count} days of data");
+
+// Define Graph elements
+var model = new PlotModel { Title = "TSLA High Prices" };
+
+var lineSeries = new LineSeries { Title = "High Price", StrokeThickness = 2 };
+
+var HighPoints = new List<DataPoint>();
+
+foreach(dynamic day in Series)
+{
+    string date = day.Name;
+    // only plots daily 'high' values
+    double high = double.Parse((string)day.Value["2. high"]);
+    HighPoints.Add(new DataPoint(DateTimeAxis.ToDouble(DateTime.Parse(date)), high));
+}
+
+//HighPoints = HighPoints.OrderBy(p => p.X).ToList();
+
+lineSeries.Points.AddRange(HighPoints);
+model.Series.Add(lineSeries);
+
+// Axes
+model.Axes.Add(new DateTimeAxis
+{
+    Position = AxisPosition.Bottom,
+    StringFormat = "yyyy-MM-dd",
+    Title = "Date"
+});
+
+model.Axes.Add(new LinearAxis
+{
+    Position = AxisPosition.Left,
+    Title = "Price"
+});
+
+//Plot graph
+Application.EnableVisualStyles();
+
+var form = new Form
+{
+    Width = 800,
+    Height = 600
+};
+
+var plotView = new PlotView
+{
+    Dock = DockStyle.Fill,
+    Model = model
+};
+
+form.Controls.Add(plotView);
+
+Application.Run(form);
 
 // and relax
 
