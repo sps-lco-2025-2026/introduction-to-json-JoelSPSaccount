@@ -2,6 +2,11 @@
 using Newtonsoft.Json.Linq;
 using System.Diagnostics;
 using System.Net;
+using OxyPlot;
+using OxyPlot.Series;
+using OxyPlot.Axes;
+using System.Windows.Forms;
+using OxyPlot.WindowsForms;
 
 // JSON BASICS - from a string 
 // A JSON file starts with either
@@ -59,8 +64,7 @@ Console.Write(msg);
 string jsonDownload;
 using(var wc = new WebClient())
 {
-    jsonDownload = wc.DownloadString("http://api.worldbank.org/v2/countries/USA/indicators/NY.GDP.MKTP.CD?per_page=5000&format=json");
-
+    jsonDownload = wc.DownloadString("https://api.worldbank.org/v2/countries/USA/indicators/NY.GDP.MKTP.CD?per_page=5000&format=json");
 }
 Console.Write($"\r{"".PadLeft(msg.Length+1, ' ')}\r");
 
@@ -82,25 +86,94 @@ foreach(dynamic row in l)
 }
 
 PressAKey();
-Console.Write(msg);
+//Link for tesla stock values: 
+//https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=TSLA&apikey=API_KEY
 
-// this next feed though, is not a collection, but a {} so we should use the JObject.Parse method 
-for (int i = 0; i < 10; ++i)
+// Get api key from alpha vantage before running code:
+Console.WriteLine("Enter alpha vantage api key: ");
+string apikey = Console.ReadLine(); 
+
+using(WebClient wc = new WebClient())
 {
-    string nasaDownload;
-    using (var wc = new WebClient())
-    {
-        nasaDownload = wc.DownloadString("http://api.open-notify.org/iss-now.json");
-    }
-    if(i == 0)
-        Console.Write($"\r{"".PadLeft(msg.Length + 1, ' ')}\r");
-
-    dynamic o = JObject.Parse(nasaDownload);
-    // https://stackoverflow.com/questions/249760/how-can-i-convert-a-unix-timestamp-to-datetime-and-vice-versa 
-    DateTime dt = DateTimeOffset.FromUnixTimeSeconds((long)o.timestamp).LocalDateTime;
-    Console.WriteLine($"{dt:T} : ({o.iss_position.latitude}, {o.iss_position.longitude})");
-    Thread.Sleep(2000);
+    jsonDownload = wc.DownloadString($"https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=TSLA&apikey={apikey}");
 }
+Console.Write($"\r{"".PadLeft(msg.Length+1, ' ')}\r");
+dynamic J = JObject.Parse(jsonDownload);
+
+if (J["Time Series (Daily)"] == null)
+{
+    Console.WriteLine("No data returned from API.");
+
+    if (J["Note"] != null)
+        Console.WriteLine("Note: " + J["Note"]);
+
+    if (J["Error Message"] != null)
+        Console.WriteLine("Error: " + J["Error Message"]);
+
+    return;
+}
+
+dynamic Series = J["Time Series (Daily)"];
+Console.WriteLine($"{Series.Count} days of data");
+
+// Define Graph elements
+PlotModel model = new PlotModel { Title = "TSLA Prices" };
+
+LineSeries highSeries = new LineSeries { Title = "High Price", StrokeThickness = 2 };
+LineSeries lowSeries = new LineSeries { Title = "Low Price", StrokeThickness = 2 };
+
+List<DataPoint> HighPoints = new List<DataPoint>();
+List<DataPoint> LowPoints = new List<DataPoint>();
+
+foreach(dynamic day in Series)
+{
+    string date = day.Name;
+    // only plots daily 'high' values
+    double high = double.Parse((string)day.Value["2. high"]);
+    double low = double.Parse((string)day.Value["3. low"]);
+    HighPoints.Add(new DataPoint(DateTimeAxis.ToDouble(DateTime.Parse(date)), high));
+    LowPoints.Add(new DataPoint(DateTimeAxis.ToDouble(DateTime.Parse(date)), low));
+}
+
+//HighPoints = HighPoints.OrderBy(p => p.X).ToList();
+
+highSeries.Points.AddRange(HighPoints);
+lowSeries.Points.AddRange(LowPoints);
+model.Series.Add(highSeries);
+model.Series.Add(lowSeries);
+
+// Axes
+model.Axes.Add(new DateTimeAxis
+{
+    Position = AxisPosition.Bottom,
+    StringFormat = "yyyy-MM-dd",
+    Title = "Date"
+});
+
+model.Axes.Add(new LinearAxis
+{
+    Position = AxisPosition.Left,
+    Title = "Price"
+});
+
+//Plot graph
+Application.EnableVisualStyles();
+
+Form form = new Form
+{
+    Width = 800,
+    Height = 600
+};
+
+PlotView plotView = new PlotView
+{
+    Dock = DockStyle.Fill,
+    Model = model
+};
+
+form.Controls.Add(plotView);
+
+Application.Run(form);
 
 // and relax
 
