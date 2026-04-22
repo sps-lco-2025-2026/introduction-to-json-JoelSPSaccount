@@ -91,9 +91,9 @@ PressAKey();
 
 // Get api key from alpha vantage before running code:
 Console.WriteLine("Enter alpha vantage api key: ");
-string apikey = "ZQAS1X0376VMYRHW";//string apikey = Console.ReadLine(); 
+string apikey = Console.ReadLine(); 
 
-using(var wc = new WebClient())
+using(WebClient wc = new WebClient())
 {
     jsonDownload = wc.DownloadString($"https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=TSLA&apikey={apikey}");
 }
@@ -117,9 +117,10 @@ dynamic Series = J["Time Series (Daily)"];
 Console.WriteLine($"{Series.Count} days of data");
 
 // Define Graph elements
-PlotModel model = new PlotModel { Title = "TSLA High Prices" };
+PlotModel model = new PlotModel { Title = "TSLA Prices" };
 
-LineSeries lineSeries = new LineSeries { Title = "High Price", StrokeThickness = 2 };
+LineSeries highSeries = new LineSeries { Title = "High Price", StrokeThickness = 2 };
+LineSeries lowSeries = new LineSeries { Title = "Low Price", StrokeThickness = 2 };
 
 List<DataPoint> HighPoints = new List<DataPoint>();
 List<DataPoint> LowPoints = new List<DataPoint>();
@@ -129,13 +130,17 @@ foreach(dynamic day in Series)
     string date = day.Name;
     // only plots daily 'high' values
     double high = double.Parse((string)day.Value["2. high"]);
+    double low = double.Parse((string)day.Value["3. low"]);
     HighPoints.Add(new DataPoint(DateTimeAxis.ToDouble(DateTime.Parse(date)), high));
+    LowPoints.Add(new DataPoint(DateTimeAxis.ToDouble(DateTime.Parse(date)), low));
 }
 
 //HighPoints = HighPoints.OrderBy(p => p.X).ToList();
 
-lineSeries.Points.AddRange(HighPoints);
-model.Series.Add(lineSeries);
+highSeries.Points.AddRange(HighPoints);
+lowSeries.Points.AddRange(LowPoints);
+model.Series.Add(highSeries);
+model.Series.Add(lowSeries);
 
 // Axes
 model.Axes.Add(new DateTimeAxis
@@ -154,13 +159,13 @@ model.Axes.Add(new LinearAxis
 //Plot graph
 Application.EnableVisualStyles();
 
-var form = new Form
+Form form = new Form
 {
     Width = 800,
     Height = 600
 };
 
-var plotView = new PlotView
+PlotView plotView = new PlotView
 {
     Dock = DockStyle.Fill,
     Model = model
