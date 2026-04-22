@@ -64,8 +64,7 @@ Console.Write(msg);
 string jsonDownload;
 using(var wc = new WebClient())
 {
-    jsonDownload = wc.DownloadString("http://api.worldbank.org/v2/countries/USA/indicators/NY.GDP.MKTP.CD?per_page=5000&format=json");
-
+    jsonDownload = wc.DownloadString("https://api.worldbank.org/v2/countries/USA/indicators/NY.GDP.MKTP.CD?per_page=5000&format=json");
 }
 Console.Write($"\r{"".PadLeft(msg.Length+1, ' ')}\r");
 
@@ -92,7 +91,7 @@ PressAKey();
 
 // Get api key from alpha vantage before running code:
 Console.WriteLine("Enter alpha vantage api key: ");
-string apikey = Console.ReadLine(); 
+string apikey = "ZQAS1X0376VMYRHW";//string apikey = Console.ReadLine(); 
 
 using(var wc = new WebClient())
 {
@@ -100,15 +99,30 @@ using(var wc = new WebClient())
 }
 Console.Write($"\r{"".PadLeft(msg.Length+1, ' ')}\r");
 dynamic J = JObject.Parse(jsonDownload);
+
+if (J["Time Series (Daily)"] == null)
+{
+    Console.WriteLine("No data returned from API.");
+
+    if (J["Note"] != null)
+        Console.WriteLine("Note: " + J["Note"]);
+
+    if (J["Error Message"] != null)
+        Console.WriteLine("Error: " + J["Error Message"]);
+
+    return;
+}
+
 dynamic Series = J["Time Series (Daily)"];
 Console.WriteLine($"{Series.Count} days of data");
 
 // Define Graph elements
-var model = new PlotModel { Title = "TSLA High Prices" };
+PlotModel model = new PlotModel { Title = "TSLA High Prices" };
 
-var lineSeries = new LineSeries { Title = "High Price", StrokeThickness = 2 };
+LineSeries lineSeries = new LineSeries { Title = "High Price", StrokeThickness = 2 };
 
-var HighPoints = new List<DataPoint>();
+List<DataPoint> HighPoints = new List<DataPoint>();
+List<DataPoint> LowPoints = new List<DataPoint>();
 
 foreach(dynamic day in Series)
 {
